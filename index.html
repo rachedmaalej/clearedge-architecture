@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ClearEdge — The Operating Architecture · Prepared for Mondher</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+/* ============================================================
+   ClearEdge — Operating Architecture explainer
+   Prepared for Mohamed-Mondher Ghazali — direct address.
+   Aesthetic: editorial / architectural blueprint, light mode.
+   ============================================================ */
+
+:root{
+  --paper:#EFEADC;
+  --paper-2:#F6F2E6;
+  --paper-3:#FBF8F0;
+  --ink:#1C2420;
+  --ink-soft:#5E6155;
+  --ink-faint:#8C8A7C;
+  --line:#D8CFB9;
+  --line-strong:#C4B89B;
+  --petrol:#1C4A42;
+  --petrol-deep:#143731;
+  --petrol-tint:#E4E8DF;
+  --ochre:#A9701F;
+  --ochre-soft:#C79A4D;
+  --ochre-tint:#EFE4CD;
+  --shadow:18px 22px 50px -28px rgba(28,36,32,.45);
+  --shadow-sm:8px 12px 26px -18px rgba(28,36,32,.4);
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased;}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:'Archivo',sans-serif;
+  font-size:17px;
+  line-height:1.62;
+  overflow-x:hidden;
+  position:relative;
+}
+
+/* grain + blueprint atmosphere ------------------------------- */
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(28,36,32,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(28,36,32,.035) 1px,transparent 1px);
+  background-size:64px 64px;
+  -webkit-mask-image:radial-gradient(ellipse 120% 80% at 50% 0%,#000 0%,transparent 70%);
+          mask-image:radial-gradient(ellipse 120% 80% at 50% 0%,#000 0%,transparent 70%);
+}
+body::after{
+  content:"";position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.5;
+  mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/></svg>");
+}
+.wrap{position:relative;z-index:2;}
+
+::selection{background:var(--petrol);color:var(--paper-3);}
+
+/* scroll progress ------------------------------------------- */
+.progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:120;background:transparent;}
+.progress span{display:block;height:100%;width:0%;
+  background:linear-gradient(90deg,var(--petrol),var(--ochre));
+  transition:width .1s linear;}
+
+/* top wordmark ---------------------------------------------- */
+.brandbar{position:fixed;top:0;left:0;right:0;z-index:110;
+  display:flex;justify-content:space-between;align-items:center;
+  padding:18px clamp(20px,5vw,64px);
+  font-family:'Spline Sans Mono',monospace;font-size:12px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--ink-soft);mix-blend-mode:multiply;}
+.brandbar b{color:var(--ink);font-weight:600;letter-spacing:.2em;}
+.brandbar .dot{width:6px;height:6px;border-radius:50%;background:var(--ochre);display:inline-block;margin:0 .55em;vertical-align:middle;}
+.brandbar .right{display:none;}
+@media(min-width:720px){.brandbar .right{display:block;}}
+
+/* side dot nav ---------------------------------------------- */
+.dotnav{position:fixed;right:26px;top:50%;transform:translateY(-50%);z-index:110;
+  display:none;flex-direction:column;gap:18px;}
+@media(min-width:1120px){.dotnav{display:flex;}}
+.dotnav a{position:relative;width:11px;height:11px;border-radius:50%;
+  border:1.4px solid var(--line-strong);background:transparent;transition:.3s;}
+.dotnav a::after{content:attr(data-label);position:absolute;right:22px;top:50%;
+  transform:translateY(-50%) translateX(6px);white-space:nowrap;opacity:0;
+  font-family:'Spline Sans Mono',monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ink);background:var(--paper-3);padding:5px 9px;border:1px solid var(--line);
+  transition:.3s;pointer-events:none;}
+.dotnav a:hover::after{opacity:1;transform:translateY(-50%) translateX(0);}
+.dotnav a:hover{border-color:var(--petrol);}
+.dotnav a.active{background:var(--petrol);border-color:var(--petrol);transform:scale(1.18);}
+
+/* layout primitives ----------------------------------------- */
+section{position:relative;padding:clamp(70px,11vh,140px) clamp(20px,6vw,80px);}
+.inner{max-width:1140px;margin:0 auto;}
+.rule{height:1px;background:var(--line);max-width:1140px;margin:0 auto;}
+
+.kicker{font-family:'Spline Sans Mono',monospace;font-size:12px;letter-spacing:.22em;
+  text-transform:uppercase;color:var(--petrol);display:flex;align-items:center;gap:14px;margin-bottom:26px;}
+.kicker::before{content:"";width:38px;height:1.5px;background:var(--ochre);display:block;flex:none;}
+
+h2{font-family:'Fraunces',serif;font-weight:400;font-size:clamp(28px,4.4vw,46px);
+  line-height:1.1;letter-spacing:-.012em;margin-bottom:18px;}
+h2 em{font-style:italic;color:var(--petrol);}
+.lead{font-size:clamp(17px,1.7vw,20px);color:var(--ink-soft);max-width:62ch;}
+.lead strong{color:var(--ink);font-weight:600;}
+.lead code,.brain code{font-family:'Spline Sans Mono',monospace;font-size:.9em;
+  background:var(--paper-3);padding:1px 6px;border:1px solid var(--line);}
+
+/* reveal animation ------------------------------------------ */
+.reveal{opacity:0;transform:translateY(26px);
+  transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1);
+  transition-delay:calc(var(--i,0) * .08s);}
+.reveal.in-view{opacity:1;transform:none;}
+
+/* ===================== HERO ================================ */
+.hero{min-height:100svh;display:flex;flex-direction:column;justify-content:center;
+  padding-top:120px;padding-bottom:60px;overflow:hidden;}
+.hero-spiral{position:absolute;right:-180px;top:50%;width:760px;height:760px;
+  transform:translateY(-50%);opacity:.5;pointer-events:none;}
+.hero-spiral path{fill:none;stroke:var(--line-strong);stroke-width:1;}
+.spin{transform-origin:center;animation:spin 90s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.hero .inner{position:relative;}
+.hero-kicker{font-family:'Spline Sans Mono',monospace;font-size:13px;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--petrol);margin-bottom:30px;
+  opacity:0;animation:rise .9s .1s both;}
+.hero h1{font-family:'Fraunces',serif;font-weight:300;
+  font-size:clamp(46px,9vw,116px);line-height:.98;letter-spacing:-.025em;}
+.hero h1 .l1{display:block;opacity:0;animation:rise 1s .25s both;}
+.hero h1 .l2{display:block;font-style:italic;color:var(--petrol);opacity:0;
+  animation:rise 1s .4s both;}
+.hero-deck{margin-top:34px;font-size:clamp(18px,2vw,23px);max-width:48ch;color:var(--ink-soft);
+  opacity:0;animation:rise 1s .58s both;}
+.hero-deck b{color:var(--ink);font-weight:500;}
+.hero-meta{margin-top:48px;display:flex;flex-wrap:wrap;gap:10px 26px;
+  font-family:'Spline Sans Mono',monospace;font-size:12px;letter-spacing:.13em;
+  text-transform:uppercase;color:var(--ink-faint);opacity:0;animation:rise 1s .75s both;}
+.hero-meta span{display:flex;align-items:center;gap:10px;}
+.hero-meta span::before{content:"";width:5px;height:5px;background:var(--ochre);display:block;}
+.scrollcue{position:absolute;bottom:-30px;left:0;font-family:'Spline Sans Mono',monospace;
+  font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-faint);
+  display:flex;align-items:center;gap:12px;opacity:0;animation:rise 1s .95s both;}
+.scrollcue::after{content:"";width:1px;height:34px;background:var(--line-strong);
+  animation:cue 1.8s ease-in-out infinite;transform-origin:top;}
+@keyframes cue{0%,100%{transform:scaleY(.4);opacity:.4;}50%{transform:scaleY(1);opacity:1;}}
+@keyframes rise{from{opacity:0;transform:translateY(28px);}to{opacity:1;transform:none;}}
+
+/* ===================== STRATEGIC READ ====================== */
+.read-lead{margin-bottom:48px;}
+.duo{display:grid;gap:22px;grid-template-columns:1fr;}
+@media(min-width:780px){.duo{grid-template-columns:1fr 1fr;}}
+.panel{padding:34px 32px;border:1px solid var(--line);position:relative;background:var(--paper-3);}
+.panel .tag{font-family:'Spline Sans Mono',monospace;font-size:11px;letter-spacing:.2em;
+  text-transform:uppercase;margin-bottom:14px;display:inline-block;}
+.panel h3{font-family:'Fraunces',serif;font-weight:400;font-size:26px;margin-bottom:12px;letter-spacing:-.01em;}
+.panel p{font-size:15.5px;color:var(--ink-soft);}
+.panel.model{background:var(--petrol);color:var(--paper-2);border-color:var(--petrol);}
+.panel.model .tag{color:var(--ochre-soft);}
+.panel.model p{color:#D6DDD2;}
+.panel.model::before,.panel.risk::before{content:"";position:absolute;top:0;left:0;width:100%;height:3px;}
+.panel.model::before{background:var(--ochre-soft);}
+.panel.risk{background:var(--ochre-tint);border-color:var(--line-strong);}
+.panel.risk .tag{color:var(--ochre);}
+.panel.risk::before{background:var(--ochre);}
+.advantages{margin-top:40px;}
+.advantages .alabel{font-family:'Spline Sans Mono',monospace;font-size:11.5px;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--ink-faint);margin-bottom:16px;}
+.chips{display:flex;flex-wrap:wrap;gap:9px;}
+.chip{font-size:13px;padding:7px 14px;border:1px solid var(--line-strong);border-radius:40px;
+  background:var(--paper-3);color:var(--ink);transition:.3s;}
+.chip:hover{border-color:var(--petrol);color:var(--petrol);transform:translateY(-2px);}
+
+/* ===================== PRINCIPLES ========================== */
+.principles{display:grid;gap:1px;background:var(--line);
+  grid-template-columns:1fr;border:1px solid var(--line);margin-top:8px;}
+@media(min-width:640px){.principles{grid-template-columns:1fr 1fr;}}
+@media(min-width:980px){.principles{grid-template-columns:1fr 1fr 1fr;}}
+.principle{background:var(--paper-3);padding:30px 28px 32px;transition:.35s;position:relative;}
+.principle:hover{background:var(--paper-2);}
+.principle .num{font-family:'Spline Sans Mono',monospace;font-size:13px;color:var(--ochre);
+  letter-spacing:.1em;margin-bottom:18px;}
+.principle h4{font-family:'Fraunces',serif;font-weight:500;font-size:20px;line-height:1.2;
+  margin-bottom:9px;letter-spacing:-.01em;}
+.principle p{font-size:14.5px;color:var(--ink-soft);}
+.principle::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:0;
+  background:var(--petrol);transition:width .4s;}
+.principle:hover::after{width:100%;}
+
+/* ===================== FOUR-LAYER STACK ==================== */
+.stack-intro{margin-bottom:44px;}
+.stack{display:flex;flex-direction:column;gap:14px;perspective:1400px;}
+.layer{border:1px solid var(--line-strong);background:var(--paper-3);
+  box-shadow:var(--shadow-sm);cursor:pointer;
+  opacity:0;transform:translateY(40px) scale(.97);
+  transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1),
+    border-color .3s,box-shadow .4s;
+  transition-delay:calc(var(--i,0) * .14s);}
+.stack.in-view .layer{opacity:1;transform:none;}
+.layer:hover{border-color:var(--petrol);}
+.layer.open{box-shadow:var(--shadow);border-color:var(--petrol);}
+.layer.foundation{background:var(--petrol);border-color:var(--petrol);color:var(--paper-2);}
+.layer.foundation .layer-code{color:var(--ochre-soft);}
+.layer.foundation .layer-line{color:#CBD3C8;}
+.layer.foundation .layer-toggle{border-color:#4A6E66;color:var(--paper-2);}
+.layer-head{display:flex;align-items:center;gap:clamp(16px,3vw,34px);padding:24px clamp(20px,3vw,34px);}
+.layer-code{font-family:'Spline Sans Mono',monospace;font-size:13px;letter-spacing:.12em;
+  color:var(--petrol);font-weight:600;flex:none;width:34px;}
+.layer-body{flex:1;min-width:0;}
+.layer-name{font-family:'Fraunces',serif;font-weight:500;font-size:clamp(19px,2.4vw,25px);
+  letter-spacing:-.01em;line-height:1.15;}
+.layer-line{font-size:14.5px;color:var(--ink-soft);margin-top:3px;}
+.layer-toggle{flex:none;width:34px;height:34px;border:1px solid var(--line-strong);
+  border-radius:50%;display:grid;place-items:center;transition:.4s;position:relative;}
+.layer-toggle::before,.layer-toggle::after{content:"";position:absolute;background:currentColor;
+  transition:.4s;}
+.layer-toggle::before{width:12px;height:1.5px;}
+.layer-toggle::after{width:1.5px;height:12px;}
+.layer.open .layer-toggle{transform:rotate(135deg);background:var(--petrol);
+  border-color:var(--petrol);color:var(--paper-3);}
+.layer-detail{display:grid;grid-template-rows:0fr;
+  transition:grid-template-rows .55s cubic-bezier(.3,.7,.2,1);}
+.layer-detail-inner{overflow:hidden;}
+.layer.open .layer-detail{grid-template-rows:1fr;}
+.layer-detail-pad{padding:0 clamp(20px,3vw,34px) 30px;
+  border-top:1px dashed var(--line-strong);margin-top:0;}
+.layer.foundation .layer-detail-pad{border-color:#436259;}
+.layer-detail-pad p{font-size:14.5px;color:var(--ink-soft);margin:18px 0 16px;max-width:64ch;}
+.layer.foundation .layer-detail-pad p{color:#CBD3C8;}
+.minigrid{display:flex;flex-wrap:wrap;gap:8px;}
+.mini{font-family:'Spline Sans Mono',monospace;font-size:11.5px;letter-spacing:.04em;
+  padding:7px 12px;border:1px solid var(--line-strong);background:var(--paper-2);color:var(--ink);}
+.layer.foundation .mini{background:var(--petrol-deep);border-color:#436259;color:var(--paper-2);}
+
+/* ===================== L0 BRAIN ============================ */
+.brain{margin-top:14px;}
+.brain-node{max-width:440px;margin:0 auto;text-align:center;padding:22px 26px;
+  background:var(--petrol);color:var(--paper-2);box-shadow:var(--shadow-sm);}
+.brain-node .bn-code{font-family:'Spline Sans Mono',monospace;font-size:13px;
+  letter-spacing:.14em;color:var(--ochre-soft);}
+.brain-node .bn-name{font-family:'Fraunces',serif;font-size:23px;margin-top:4px;}
+.brain-node .bn-sub{font-size:13.5px;color:#CBD3C8;margin-top:4px;}
+.brain-spine{width:1px;height:46px;background:var(--line-strong);margin:0 auto;
+  transform-origin:top;transform:scaleY(0);transition:transform .6s .2s;}
+.brain.in-view .brain-spine{transform:scaleY(1);}
+.brain-cross{height:1px;background:var(--line-strong);margin:0 auto;max-width:900px;
+  transform-origin:center;transform:scaleX(0);transition:transform .7s .5s;}
+.brain.in-view .brain-cross{transform:scaleX(1);}
+.leaves{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);
+  margin-top:0;grid-template-columns:1fr;}
+@media(min-width:560px){.leaves{grid-template-columns:1fr 1fr;}}
+@media(min-width:900px){.leaves{grid-template-columns:repeat(4,1fr);}}
+.leaf{background:var(--paper-3);padding:22px 20px;transition:.35s;
+  opacity:0;transform:translateY(18px);
+  transition:opacity .5s,transform .5s,background .3s;
+  transition-delay:calc(.6s + var(--i) * .07s);}
+.brain.in-view .leaf{opacity:1;transform:none;}
+.leaf:hover{background:var(--paper-2);}
+.leaf .lf-n{font-family:'Spline Sans Mono',monospace;font-size:11px;color:var(--ochre);
+  letter-spacing:.1em;margin-bottom:8px;}
+.leaf .lf-t{font-family:'Fraunces',serif;font-weight:500;font-size:16.5px;line-height:1.2;}
+.leaf .lf-d{font-size:13px;color:var(--ink-soft);margin-top:5px;}
+
+/* annotation callout ---------------------------------------- */
+.annotation{margin-top:40px;border:1px solid var(--ochre);background:var(--ochre-tint);
+  padding:26px 30px;position:relative;display:flex;gap:22px;align-items:flex-start;}
+.annotation::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--ochre);}
+.annotation .an-mark{font-family:'Spline Sans Mono',monospace;font-size:11px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--ochre);writing-mode:vertical-rl;transform:rotate(180deg);
+  flex:none;padding-top:4px;}
+.annotation .an-body h4{font-family:'Fraunces',serif;font-weight:500;font-size:19px;margin-bottom:7px;}
+.annotation .an-body p{font-size:14.5px;color:#6d5a3a;}
+
+/* ===================== L1 TOOL ROUTING ===================== */
+.route-rule{display:flex;flex-wrap:wrap;gap:10px 14px;margin:30px 0 40px;
+  font-family:'Spline Sans Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:var(--ink-soft);}
+.route-rule b{color:var(--petrol);}
+.route-rule .arrow{color:var(--ochre);}
+.tools{display:grid;gap:12px;grid-template-columns:1fr;margin-bottom:8px;}
+@media(min-width:720px){.tools{grid-template-columns:repeat(3,1fr);}}
+.tool-card{text-align:left;border:1px solid var(--line-strong);background:var(--paper-3);
+  padding:24px 22px;cursor:pointer;transition:.35s;font-family:inherit;position:relative;overflow:hidden;}
+.tool-card::before{content:"";position:absolute;top:0;left:0;width:100%;height:3px;
+  background:var(--petrol);transform:scaleX(0);transform-origin:left;transition:transform .4s;}
+.tool-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-sm);}
+.tool-card.active{border-color:var(--petrol);background:var(--paper-2);}
+.tool-card.active::before{transform:scaleX(1);}
+.tool-card .tc-i{font-family:'Spline Sans Mono',monospace;font-size:11.5px;letter-spacing:.12em;
+  color:var(--ochre);margin-bottom:12px;}
+.tool-card .tc-name{font-family:'Fraunces',serif;font-weight:500;font-size:21px;letter-spacing:-.01em;}
+.tool-card .tc-role{font-size:13.5px;color:var(--ink-soft);margin-top:5px;}
+.tool-stage{display:grid;border:1px solid var(--line);background:var(--paper-2);margin-top:12px;}
+.tool-detail{grid-area:1/1;padding:32px clamp(22px,3vw,38px);
+  opacity:0;visibility:hidden;transform:translateY(10px);
+  transition:opacity .45s,transform .45s,visibility .45s;}
+.tool-detail.show{opacity:1;visibility:visible;transform:none;}
+.tool-detail .td-grid{display:grid;gap:24px;grid-template-columns:1fr;}
+@media(min-width:680px){.tool-detail .td-grid{grid-template-columns:repeat(3,1fr);}}
+.td-col .td-lab{font-family:'Spline Sans Mono',monospace;font-size:11px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--petrol);margin-bottom:9px;padding-bottom:9px;
+  border-bottom:1px solid var(--line);}
+.td-col p{font-size:14px;color:var(--ink-soft);}
+.plan-note{margin-top:26px;font-size:14px;color:var(--ink-soft);padding:18px 22px;
+  border:1px dashed var(--line-strong);background:var(--paper-3);}
+.plan-note b{color:var(--ink);font-weight:600;}
+
+/* ===================== L2 WORKSTREAMS ====================== */
+.ws-grid{display:grid;gap:14px;grid-template-columns:1fr;margin-top:8px;}
+@media(min-width:640px){.ws-grid{grid-template-columns:1fr 1fr;}}
+@media(min-width:1000px){.ws-grid{grid-template-columns:1fr 1fr 1fr;}}
+.ws{border:1px solid var(--line-strong);background:var(--paper-3);padding:26px 24px 24px;
+  transition:.4s;position:relative;display:flex;flex-direction:column;}
+.ws:hover{transform:translateY(-5px);border-color:var(--petrol);box-shadow:var(--shadow-sm);}
+.ws-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;}
+.ws-code{font-family:'Spline Sans Mono',monospace;font-size:13px;font-weight:600;
+  letter-spacing:.1em;color:var(--petrol);transition:.3s;}
+.ws:hover .ws-code{color:var(--ochre);}
+.ws-surface{font-family:'Spline Sans Mono',monospace;font-size:10px;letter-spacing:.05em;
+  text-align:right;color:var(--ink-faint);border:1px solid var(--line);padding:5px 8px;
+  line-height:1.4;flex:none;}
+.ws h4{font-family:'Fraunces',serif;font-weight:500;font-size:21px;line-height:1.15;
+  letter-spacing:-.01em;margin-bottom:12px;}
+.ws-deliv{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
+.ws-deliv span{font-size:11px;padding:4px 9px;background:var(--petrol-tint);color:var(--petrol-deep);
+  border-radius:30px;}
+.ws-obj{font-size:13.5px;color:var(--ink-soft);margin-top:auto;}
+.ws-obj b{color:var(--ink);font-weight:600;}
+
+/* ---- WS7 engagement-SOP feature card ---- */
+.ws-feature{margin-top:14px;border:1px solid var(--line-strong);background:var(--paper-2);
+  padding:34px clamp(24px,3.6vw,46px) 36px;position:relative;box-shadow:var(--shadow-sm);}
+.ws-feature::before{content:"";position:absolute;top:0;left:0;width:100%;height:3px;background:var(--petrol);}
+.wsf-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;
+  flex-wrap:wrap;margin-bottom:16px;}
+.wsf-head .ws-code{display:block;margin-bottom:7px;}
+.wsf-head h4{font-family:'Fraunces',serif;font-weight:500;font-size:clamp(21px,2.7vw,28px);
+  letter-spacing:-.01em;line-height:1.12;}
+.wsf-intro{font-size:15px;color:var(--ink-soft);max-width:84ch;margin-bottom:36px;}
+.wsf-intro b{color:var(--ink);font-weight:600;}
+.flow{position:relative;display:grid;grid-template-columns:1fr;gap:18px;}
+@media(min-width:560px){.flow{grid-template-columns:1fr 1fr;}}
+@media(min-width:1000px){.flow{grid-template-columns:repeat(7,1fr);gap:10px;}}
+.flow-line{display:none;}
+@media(min-width:1000px){
+  .flow-line{display:block;position:absolute;top:18px;left:6%;right:6%;height:2px;
+    background:linear-gradient(90deg,var(--petrol),var(--ochre));
+    transform:scaleX(0);transform-origin:left;
+    transition:transform 1.2s cubic-bezier(.4,.6,.2,1);}
+  .flow.in-view .flow-line{transform:scaleX(1);}
+}
+.flow-stage{position:relative;opacity:0;transform:translateY(16px);
+  transition:opacity .55s,transform .55s;transition-delay:calc(var(--i) * .12s);}
+.flow.in-view .flow-stage{opacity:1;transform:none;}
+.fs-node{width:38px;height:38px;border-radius:50%;border:2px solid var(--petrol);
+  background:var(--paper-2);display:grid;place-items:center;position:relative;z-index:2;
+  font-family:'Spline Sans Mono',monospace;font-size:14px;font-weight:600;color:var(--petrol);
+  margin-bottom:14px;}
+.flow-stage:last-child .fs-node{border-color:var(--ochre);color:var(--ochre);}
+.fs-name{font-family:'Fraunces',serif;font-weight:500;font-size:16px;letter-spacing:-.005em;
+  line-height:1.15;margin-bottom:6px;}
+.fs-desc{font-size:12px;color:var(--ink-soft);line-height:1.5;margin-bottom:11px;}
+.fs-art{font-family:'Spline Sans Mono',monospace;font-size:10px;letter-spacing:.02em;
+  color:var(--ochre);border-top:1px dashed var(--line-strong);padding-top:9px;display:block;}
+.wsf-foot{margin-top:32px;font-size:13.5px;color:var(--ink-soft);
+  border-top:1px solid var(--line);padding-top:20px;}
+.wsf-foot b{color:var(--ink);font-weight:600;}
+
+/* ===================== L3 SEQUENCE ========================= */
+.timeline{position:relative;margin-top:20px;padding-left:46px;}
+.timeline-line{position:absolute;left:14px;top:8px;bottom:40px;width:2px;
+  background:linear-gradient(var(--petrol),var(--ochre));
+  transform:scaleY(0);transform-origin:top;transition:transform 1.2s cubic-bezier(.4,.6,.2,1);}
+.timeline.in-view .timeline-line{transform:scaleY(1);}
+.phase{position:relative;padding-bottom:38px;
+  opacity:0;transform:translateX(20px);
+  transition:opacity .6s,transform .6s;
+  transition-delay:calc(var(--i) * .16s);}
+.timeline.in-view .phase{opacity:1;transform:none;}
+.phase:last-child{padding-bottom:0;}
+.phase-node{position:absolute;left:-46px;top:0;width:30px;height:30px;border-radius:50%;
+  background:var(--paper-3);border:2px solid var(--petrol);display:grid;place-items:center;
+  font-family:'Spline Sans Mono',monospace;font-size:12px;font-weight:600;color:var(--petrol);}
+.phase:last-child .phase-node{border-style:dashed;border-color:var(--ochre);color:var(--ochre);}
+.phase-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:6px;}
+.phase-name{font-family:'Fraunces',serif;font-weight:500;font-size:clamp(20px,2.6vw,26px);
+  letter-spacing:-.01em;}
+.phase-time{font-family:'Spline Sans Mono',monospace;font-size:11.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ochre);}
+.phase p{font-size:14.5px;color:var(--ink-soft);max-width:62ch;}
+.rhythm{margin-top:48px;border:1px solid var(--line);background:var(--paper-3);padding:26px 28px;}
+.rhythm .r-lab{font-family:'Spline Sans Mono',monospace;font-size:11px;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--petrol);margin-bottom:16px;}
+.rhythm-grid{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);
+  grid-template-columns:1fr;}
+@media(min-width:620px){.rhythm-grid{grid-template-columns:repeat(4,1fr);}}
+.rhythm-cell{background:var(--paper-2);padding:18px 18px;}
+.rhythm-cell .rc-t{font-family:'Fraunces',serif;font-weight:500;font-size:16px;}
+.rhythm-cell .rc-d{font-size:12.5px;color:var(--ink-soft);margin-top:3px;}
+
+/* ===================== FIRST 14 DAYS ======================= */
+.checklist{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);
+  grid-template-columns:1fr;margin-top:8px;}
+@media(min-width:820px){.checklist{grid-template-columns:1fr 1fr;}}
+.check-item{background:var(--paper-3);padding:20px 22px;display:flex;gap:16px;align-items:flex-start;
+  opacity:0;transform:translateY(14px);
+  transition:opacity .5s,transform .5s,background .3s;
+  transition-delay:calc(var(--i) * .06s);}
+.checklist.in-view .check-item{opacity:1;transform:none;}
+.check-item:hover{background:var(--paper-2);}
+.check-box{flex:none;width:26px;height:26px;border:1.6px solid var(--line-strong);
+  display:grid;place-items:center;transition:.4s;transition-delay:calc(.2s + var(--i) * .06s);}
+.checklist.in-view .check-box{border-color:var(--petrol);background:var(--petrol);}
+.check-box svg{width:14px;height:14px;}
+.check-box path{stroke:var(--paper-3);stroke-width:2.4;fill:none;
+  stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:22;stroke-dashoffset:22;
+  transition:stroke-dashoffset .5s;transition-delay:calc(.45s + var(--i) * .06s);}
+.checklist.in-view .check-box path{stroke-dashoffset:0;}
+.check-item .ci-body{flex:1;}
+.check-item .ci-n{font-family:'Spline Sans Mono',monospace;font-size:11px;color:var(--ochre);
+  letter-spacing:.1em;}
+.check-item .ci-t{font-size:14.5px;color:var(--ink);margin-top:2px;}
+.check-item .ci-t code{font-family:'Spline Sans Mono',monospace;font-size:.9em;}
+
+/* ===================== FOOTER ============================== */
+.foot{padding:clamp(70px,10vh,120px) clamp(20px,6vw,80px) 60px;
+  border-top:1px solid var(--line);position:relative;overflow:hidden;}
+.foot-spiral{position:absolute;left:-160px;bottom:-200px;width:480px;height:480px;opacity:.4;}
+.foot-spiral path{fill:none;stroke:var(--line-strong);stroke-width:1;}
+.foot .inner{position:relative;}
+.foot-mark{font-family:'Fraunces',serif;font-weight:300;font-size:clamp(40px,8vw,86px);
+  letter-spacing:-.03em;line-height:1;}
+.foot-mark em{font-style:italic;color:var(--petrol);}
+.foot-tag{margin-top:18px;font-size:15px;color:var(--ink-soft);max-width:58ch;}
+.cartouche{margin-top:46px;border:1px solid var(--line-strong);display:grid;
+  grid-template-columns:1fr;max-width:600px;}
+@media(min-width:560px){.cartouche{grid-template-columns:repeat(3,1fr);}}
+.cartouche div{padding:14px 16px;border-bottom:1px solid var(--line);
+  font-family:'Spline Sans Mono',monospace;font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink-soft);}
+@media(min-width:560px){.cartouche div{border-bottom:none;border-right:1px solid var(--line);}
+  .cartouche div:last-child{border-right:none;}}
+.cartouche div b{display:block;color:var(--ink);font-weight:600;margin-top:3px;font-size:11.5px;}
+
+/* reduced motion -------------------------------------------- */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;
+    transition-duration:.001ms!important;}
+  html{scroll-behavior:auto;}
+  .reveal,.layer,.phase,.check-item,.leaf,.tool-detail,.flow-stage{opacity:1!important;transform:none!important;}
+  .timeline-line,.brain-spine,.brain-cross,.flow-line{transform:scaleY(1) scaleX(1)!important;}
+  .check-box path{stroke-dashoffset:0!important;}
+  .spin{animation:none!important;}
+}
+</style>
+</head>
+<body>
+<div class="progress"><span id="prog"></span></div>
+
+<div class="brandbar">
+  <div><b>ClearEdge</b><span class="dot"></span>Operating Architecture</div>
+  <div class="right">Prepared for Mondher — Rev. 02</div>
+</div>
+
+<nav class="dotnav" aria-label="Section navigation">
+  <a href="#read" data-label="Strategic read" class="active"></a>
+  <a href="#principles" data-label="Principles"></a>
+  <a href="#model" data-label="Four-layer model"></a>
+  <a href="#brain" data-label="L0 · The Brain"></a>
+  <a href="#surfaces" data-label="L1 · Tool routing"></a>
+  <a href="#workstreams" data-label="L2 · Workstreams"></a>
+  <a href="#sequence" data-label="L3 · The sequence"></a>
+  <a href="#kickoff" data-label="First 14 days"></a>
+</nav>
+
+<div class="wrap">
+
+<!-- ================= HERO ================= -->
+<section class="hero" id="top">
+  <svg class="hero-spiral" viewBox="0 0 760 760" aria-hidden="true">
+    <g class="spin"><path id="heroSpiral"></path></g>
+  </svg>
+  <div class="inner">
+    <div class="hero-kicker">Blueprint · Prepared for Mohamed-Mondher Ghazali</div>
+    <h1>
+      <span class="l1">The Operating</span>
+      <span class="l2">Architecture</span>
+    </h1>
+    <p class="hero-deck">Mondher — this is how you launch ClearEdge as a one-person, C-level advisory practice, and <b>run the entire build with Claude.</b></p>
+    <div class="hero-meta">
+      <span>Rev. 02</span>
+      <span>May 2026</span>
+      <span>4 Layers</span>
+      <span>7 Workstreams</span>
+      <span>10 Deliverables</span>
+    </div>
+    <div class="scrollcue">Scroll to read</div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ================= STRATEGIC READ ================= -->
+<section id="read">
+  <div class="inner">
+    <div class="kicker reveal">01 — The strategic read</div>
+    <h2 class="reveal" style="--i:1">A trust business — <em>not</em> a volume business.</h2>
+    <p class="lead read-lead reveal" style="--i:2">Your buyers are bank CEOs, boards, regulators and multilaterals. That makes ClearEdge a practice built on <strong>credibility, content leverage and pipeline discipline</strong> — and the entire architecture below is tuned to those three things, not to automating sales.</p>
+
+    <div class="duo">
+      <div class="panel model reveal" style="--i:3">
+        <span class="tag">The model</span>
+        <h3>The Solo Expert</h3>
+        <p>High-margin, relationship-led, most of the week spent in front of clients. Not productized, not a pyramid — you, delivering firm-level output with the right tools behind you.</p>
+      </div>
+      <div class="panel risk reveal" style="--i:4">
+        <span class="tag">The risk</span>
+        <h3>Breadth dilutes the signal</h3>
+        <p>Eight service families reads as "generalist." Your highest-leverage early move: choose <strong>two or three "tip-of-the-spear" offers</strong> that get you in the room — the rest stays on the menu.</p>
+      </div>
+    </div>
+
+    <div class="advantages reveal" style="--i:5">
+      <div class="alabel">Your unfair advantages — what this architecture is built on</div>
+      <div class="chips">
+        <span class="chip">Ex-CEO reputation</span>
+        <span class="chip">SG Managing Director track record</span>
+        <span class="chip">Regulator-facing credibility</span>
+        <span class="chip">A large, senior network</span>
+        <span class="chip">16 published papers</span>
+        <span class="chip">Trilingual</span>
+        <span class="chip">Europe–MEA–Africa bridge</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ================= PRINCIPLES ================= -->
+<section id="principles">
+  <div class="inner">
+    <div class="kicker reveal">02 — Operating principles</div>
+    <h2 class="reveal" style="--i:1">Six rules of the road.</h2>
+    <p class="lead reveal" style="--i:2">Every decision in the architecture traces back to these.</p>
+    <div class="principles reveal" style="--i:3">
+      <div class="principle">
+        <div class="num">P.01</div>
+        <h4>Clarity before infrastructure</h4>
+        <p>A sharp answer to "what problem, for whom, why ClearEdge" beats any logo. Don't build for months before you land client&nbsp;#1.</p>
+      </div>
+      <div class="principle">
+        <div class="num">P.02</div>
+        <h4>Sales is the core activity</h4>
+        <p>Your warm network — former colleagues, counterparties, boards, regulators — is the fastest pipeline. Cold channels are additive.</p>
+      </div>
+      <div class="principle">
+        <div class="num">P.03</div>
+        <h4>Specialist beats generalist</h4>
+        <p>Two or three crisp, named offers out-convert eight broad ones. Breadth stays on the menu; it just isn't the headline.</p>
+      </div>
+      <div class="principle">
+        <div class="num">P.04</div>
+        <h4>Thought leadership converts at C-level</h4>
+        <p>Consistent, high-quality perspective builds trust with visible and hidden decision-makers alike. Your research is the fuel.</p>
+      </div>
+      <div class="principle">
+        <div class="num">P.05</div>
+        <h4>Treat it like a business from day one</h4>
+        <p>A real legal entity, professional indemnity cover before your first contract, and one single source of truth.</p>
+      </div>
+      <div class="principle">
+        <div class="num">P.06</div>
+        <h4>Leverage = tools + templates</h4>
+        <p>Every recurring task — a proposal, an NDA, a post series — becomes a reusable system, not a from-scratch effort.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ================= FOUR-LAYER MODEL ================= -->
+<section id="model">
+  <div class="inner">
+    <div class="kicker reveal">03 — The four-layer model</div>
+    <h2 class="reveal" style="--i:1">The architecture, <em>built from the foundation up.</em></h2>
+    <p class="lead stack-intro reveal" style="--i:2">Four layers, each answering a different question. They assemble bottom-to-top — nothing works without the layer beneath it. <strong>Tap any layer to open it.</strong></p>
+
+    <div class="stack" id="stack">
+      <!-- L3 (top, animates last) -->
+      <div class="layer" style="--i:3" data-layer>
+        <div class="layer-head" role="button" tabindex="0" aria-expanded="false">
+          <div class="layer-code">L3</div>
+          <div class="layer-body">
+            <div class="layer-name">The Sequence</div>
+            <div class="layer-line">In what order, and when — a phased rollout</div>
+          </div>
+          <div class="layer-toggle" aria-hidden="true"></div>
+        </div>
+        <div class="layer-detail"><div class="layer-detail-inner"><div class="layer-detail-pad">
+          <p>A deliberate order so the build never overwhelms you: get clear, get legal, get visible, get pipeline, then operate. Content and business development become permanent rhythms.</p>
+          <div class="minigrid">
+            <span class="mini">0 · Foundation</span>
+            <span class="mini">1 · Shopfront</span>
+            <span class="mini">2 · Voice</span>
+            <span class="mini">3 · Pipeline</span>
+            <span class="mini">4 · Operate</span>
+          </div>
+        </div></div></div>
+      </div>
+      <!-- L2 -->
+      <div class="layer" style="--i:2" data-layer>
+        <div class="layer-head" role="button" tabindex="0" aria-expanded="false">
+          <div class="layer-code">L2</div>
+          <div class="layer-body">
+            <div class="layer-name">The Workstreams</div>
+            <div class="layer-line">What work needs doing — seven workstreams, each a Claude Project</div>
+          </div>
+          <div class="layer-toggle" aria-hidden="true"></div>
+        </div>
+        <div class="layer-detail"><div class="layer-detail-inner"><div class="layer-detail-pad">
+          <p>Your ten deliverables map onto seven workstreams. Each runs as its own Claude Project with a dedicated knowledge base and custom instructions — keeping context clean instead of one giant catch-all chat.</p>
+          <div class="minigrid">
+            <span class="mini">WS1 Positioning</span>
+            <span class="mini">WS2 Brand &amp; Web</span>
+            <span class="mini">WS3 Thought Leadership</span>
+            <span class="mini">WS4 Biz Dev</span>
+            <span class="mini">WS5 Legal</span>
+            <span class="mini">WS6 Finance</span>
+            <span class="mini">WS7 Engagement SOP</span>
+          </div>
+        </div></div></div>
+      </div>
+      <!-- L1 -->
+      <div class="layer" style="--i:1" data-layer>
+        <div class="layer-head" role="button" tabindex="0" aria-expanded="false">
+          <div class="layer-code">L1</div>
+          <div class="layer-body">
+            <div class="layer-name">The Claude Surfaces</div>
+            <div class="layer-line">Which tool you reach for — and when</div>
+          </div>
+          <div class="layer-toggle" aria-hidden="true"></div>
+        </div>
+        <div class="layer-detail"><div class="layer-detail-inner"><div class="layer-detail-pad">
+          <p>Three surfaces, three distinct jobs. The routing rule is simple: think &amp; write on claude.ai, execute on files in Cowork, build &amp; own with Claude Code.</p>
+          <div class="minigrid">
+            <span class="mini">claude.ai + Projects</span>
+            <span class="mini">Cowork</span>
+            <span class="mini">Claude Code</span>
+          </div>
+        </div></div></div>
+      </div>
+      <!-- L0 (foundation, animates first) -->
+      <div class="layer foundation" style="--i:0" data-layer>
+        <div class="layer-head" role="button" tabindex="0" aria-expanded="false">
+          <div class="layer-code">L0</div>
+          <div class="layer-body">
+            <div class="layer-name">The ClearEdge Brain</div>
+            <div class="layer-line">What the venture knows about itself — the single source of truth</div>
+          </div>
+          <div class="layer-toggle" aria-hidden="true"></div>
+        </div>
+        <div class="layer-detail"><div class="layer-detail-inner"><div class="layer-detail-pad">
+          <p>One master folder every chat and task feeds from. Without it, every conversation starts from zero and ClearEdge's voice drifts. Cowork works the files directly; each Project holds the relevant subset.</p>
+          <div class="minigrid">
+            <span class="mini">Identity</span>
+            <span class="mini">Positioning</span>
+            <span class="mini">Voice &amp; brand</span>
+            <span class="mini">Service catalogue</span>
+            <span class="mini">Research library</span>
+            <span class="mini">Templates</span>
+            <span class="mini">Pipeline &amp; ops</span>
+          </div>
+        </div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ================= L0 BRAIN ================= -->
+<section id="brain">
+  <div class="inner">
+    <div class="kicker reveal">04 — Layer 0 · The ClearEdge Brain</div>
+    <h2 class="reveal" style="--i:1">Everything feeds off <em>one</em> source of truth.</h2>
+    <p class="lead reveal" style="--i:2">A single master folder — <code>ClearEdge/</code> — treated as canonical. It's mirrored two ways: Cowork works on it as files; each claude.ai Project holds the slice it needs.</p>
+
+    <div class="brain">
+      <div class="brain-node reveal" style="--i:3">
+        <div class="bn-code">ClearEdge/</div>
+        <div class="bn-name">The single source of truth</div>
+        <div class="bn-sub">One canonical folder · mirrored into every Project</div>
+      </div>
+      <div class="brain-spine"></div>
+      <div class="brain-cross"></div>
+      <div class="brain-spine" style="height:18px;"></div>
+      <div class="leaves">
+        <div class="leaf" style="--i:0"><div class="lf-n">01</div><div class="lf-t">Identity &amp; credentials</div><div class="lf-d">Both CVs, biography in three languages, mandate list with results.</div></div>
+        <div class="leaf" style="--i:1"><div class="lf-n">02</div><div class="lf-t">Positioning</div><div class="lf-d">Statement, your 2–3 headline offers, ideal-client profile, message house.</div></div>
+        <div class="leaf" style="--i:2"><div class="lf-n">03</div><div class="lf-t">Voice &amp; brand</div><div class="lf-d">Tone-of-voice guide, brand guidelines, visual assets, templates.</div></div>
+        <div class="leaf" style="--i:3"><div class="lf-n">04</div><div class="lf-t">Service catalogue</div><div class="lf-d">The full offer set with methodologies and engagement structures.</div></div>
+        <div class="leaf" style="--i:4"><div class="lf-n">05</div><div class="lf-t">Research library</div><div class="lf-d">Your published papers and working notes — the content engine's fuel.</div></div>
+        <div class="leaf" style="--i:5"><div class="lf-n">06</div><div class="lf-t">Templates</div><div class="lf-d">Proposal, engagement letter, NDA, fee schedules, board-deck shell.</div></div>
+        <div class="leaf" style="--i:6"><div class="lf-n">07</div><div class="lf-t">Pipeline &amp; ops</div><div class="lf-d">Your segmented contact list, the 12-month plan, the financial model.</div></div>
+        <div class="leaf" style="--i:7"><div class="lf-n">+</div><div class="lf-t">One folder, always current</div><div class="lf-d">Update once — every surface and Project stays in sync.</div></div>
+      </div>
+    </div>
+
+    <div class="annotation reveal" style="--i:2">
+      <div class="an-mark">Annotation</div>
+      <div class="an-body">
+        <h4>The confidentiality guardrail</h4>
+        <p>This matters for a practice like yours. ClearEdge's own business material lives in the Brain freely — but client-confidential, NDA-bound work is kept separate, minimized and anonymized where possible. Cowork is not intended for regulated workloads and its activity is not audit-logged. Make this an explicit one-page policy, not an afterthought.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ================= L1 TOOL ROUTING ================= -->
+<section id="surfaces">
+  <div class="inner">
+    <div class="kicker reveal">05 — Layer 1 · Which Claude surface for what</div>
+    <h2 class="reveal" style="--i:1">Three surfaces. <em>Three jobs.</em></h2>
+    <div class="route-rule reveal" style="--i:2">
+      <span>think &amp; write <span class="arrow">→</span> <b>claude.ai</b></span>
+      <span>execute on files <span class="arrow">→</span> <b>Cowork</b></span>
+      <span>build &amp; own <span class="arrow">→</span> <b>Claude Code</b></span>
+    </div>
+
+    <div class="tools reveal" style="--i:3" id="tools">
+      <button class="tool-card active" data-tool="0">
+        <div class="tc-i">Surface A</div>
+        <div class="tc-name">claude.ai + Projects</div>
+        <div class="tc-role">Your day-to-day cockpit</div>
+      </button>
+      <button class="tool-card" data-tool="1">
+        <div class="tc-i">Surface B</div>
+        <div class="tc-name">Cowork</div>
+        <div class="tc-role">Your file-execution engine</div>
+      </button>
+      <button class="tool-card" data-tool="2">
+        <div class="tc-i">Surface C</div>
+        <div class="tc-name">Claude Code</div>
+        <div class="tc-role">Your build-and-own layer</div>
+      </button>
+    </div>
+
+    <div class="tool-stage reveal" style="--i:3">
+      <div class="tool-detail show" data-detail="0">
+        <div class="td-grid">
+          <div class="td-col"><div class="td-lab">Best at</div><p>Thinking, strategy, drafting and meeting prep. Persistent Projects with their own knowledge base and custom instructions keep Claude "in character."</p></div>
+          <div class="td-col"><div class="td-lab">Your use</div><p>Positioning sprints, drafting LinkedIn posts, message-testing, prepping for a specific prospect meeting, refining the offer.</p></div>
+          <div class="td-col"><div class="td-lab">Plan needed</div><p>Free works to start (five Projects max). Claude Pro recommended for unlimited Projects and larger knowledge bases.</p></div>
+        </div>
+      </div>
+      <div class="tool-detail" data-detail="1">
+        <div class="td-grid">
+          <div class="td-col"><div class="td-lab">Best at</div><p>Agentic, multi-step work directly on local files and folders — no terminal. Produces finished deliverables: formatted docs, spreadsheets, calendars.</p></div>
+          <div class="td-col"><div class="td-lab">Your use</div><p>Turning your research papers into a content series, building the 12-month calendar, generating the contract and NDA set, assembling the engagement SOP, proposals and board decks.</p></div>
+          <div class="td-col"><div class="td-lab">Plan needed</div><p>Any paid plan (Pro / Max), via the Claude Desktop app on macOS or Windows.</p></div>
+        </div>
+      </div>
+      <div class="tool-detail" data-detail="2">
+        <div class="td-grid">
+          <div class="td-col"><div class="td-lab">Best at</div><p>Building and owning software assets. The one surface with a mild learning curve — but the right tool for assets you should own outright.</p></div>
+          <div class="td-col"><div class="td-lab">Your use</div><p>The ClearEdge website as owned code (rather than rented from a builder), and optionally a lightweight pipeline tracker. Optional — Cowork covers most needs.</p></div>
+          <div class="td-col"><div class="td-lab">Plan needed</div><p>Included with Claude Pro and Max subscriptions.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="plan-note reveal" style="--i:4">
+      <b>Plan recommendation —</b> start on <b>Claude Pro</b>: it unlocks unlimited Projects, Cowork and Claude Code in one subscription. Move to Max only if your usage limits start to bite. <em>Team</em> is built for 5+ seats and isn't relevant to a one-person firm.
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ================= L2 WORKSTREAMS ================= -->
+<section id="workstreams">
+  <div class="inner">
+    <div class="kicker reveal">06 — Layer 2 · The seven workstreams</div>
+    <h2 class="reveal" style="--i:1">Ten deliverables, <em>seven clean workstreams.</em></h2>
+    <p class="lead reveal" style="--i:2">Each runs as its own Claude Project — its own knowledge base, its own custom instructions, its own chat history.</p>
+
+    <div class="ws-grid">
+      <div class="ws reveal" style="--i:3">
+        <div class="ws-top"><span class="ws-code">WS1</span><span class="ws-surface">claude.ai<br>→ Cowork</span></div>
+        <h4>Positioning &amp; Offer</h4>
+        <div class="ws-deliv"><span>Define the offer</span><span>How to talk about it</span></div>
+        <p class="ws-obj"><b>Objective —</b> choose your 2–3 headline offers, the ideal-client profile, and the core messaging and proof points.</p>
+      </div>
+      <div class="ws reveal" style="--i:4">
+        <div class="ws-top"><span class="ws-code">WS2</span><span class="ws-surface">Claude Code<br>/ Cowork</span></div>
+        <h4>Brand &amp; Digital Presence</h4>
+        <div class="ws-deliv"><span>The website</span><span>Identity &amp; templates</span></div>
+        <p class="ws-obj"><b>Objective —</b> a credible visual identity and a website that earns trust at C-level, plus reusable communication templates.</p>
+      </div>
+      <div class="ws reveal" style="--i:5">
+        <div class="ws-top"><span class="ws-code">WS3</span><span class="ws-surface">claude.ai<br>→ Cowork</span></div>
+        <h4>Thought Leadership</h4>
+        <div class="ws-deliv"><span>LinkedIn credibility</span></div>
+        <p class="ws-obj"><b>Objective —</b> a sustainable posting cadence that compounds authority from your 25 years of operating experience and 16 papers.</p>
+      </div>
+      <div class="ws reveal" style="--i:6">
+        <div class="ws-top"><span class="ws-code">WS4</span><span class="ws-surface">claude.ai<br>→ Cowork</span></div>
+        <h4>Business Development</h4>
+        <div class="ws-deliv"><span>LinkedIn lead-gen</span><span>Alt. avenues</span><span>12-month plan</span></div>
+        <p class="ws-obj"><b>Objective —</b> convert your reputation and reach into a disciplined pipeline. The 12-month marketing plan is its spine.</p>
+      </div>
+      <div class="ws reveal" style="--i:7">
+        <div class="ws-top"><span class="ws-code">WS5</span><span class="ws-surface">Cowork<br>→ claude.ai</span></div>
+        <h4>Legal &amp; Contracting</h4>
+        <div class="ws-deliv"><span>Incorporation</span><span>Contracts &amp; NDAs</span></div>
+        <p class="ws-obj"><b>Objective —</b> the venture is legally real, and every client interaction has a ready, professional document behind it.</p>
+      </div>
+      <div class="ws reveal" style="--i:8">
+        <div class="ws-top"><span class="ws-code">WS6</span><span class="ws-surface">Cowork<br>→ claude.ai</span></div>
+        <h4>Finance &amp; Admin</h4>
+        <div class="ws-deliv"><span>Accounting system</span><span>24-month plan</span></div>
+        <p class="ws-obj"><b>Objective —</b> clean books from day one and a forward model that pressure-tests the venture across scenarios.</p>
+      </div>
+    </div>
+
+    <!-- WS7 feature card -->
+    <div class="ws-feature reveal" id="sop">
+      <div class="wsf-head">
+        <div>
+          <span class="ws-code">WS7</span>
+          <h4>Engagement Operating System — the SOP</h4>
+        </div>
+        <span class="ws-surface">claude.ai<br>→ Cowork</span>
+      </div>
+      <p class="wsf-intro">Ready <b>before your first paid engagement.</b> The day a contract is signed, the work should run to a method you have already designed — and the back-and-forth with the client should be structured, bounded and professional, not improvised. WS7 documents that repeatable lifecycle: how you scope, propose, refine, sign, deliver and close every mandate. It is what turns "a senior expert who takes on work" into <b>"a firm with a method."</b></p>
+
+      <div class="flow" id="flow">
+        <div class="flow-line"></div>
+        <div class="flow-stage" style="--i:0">
+          <div class="fs-node">1</div>
+          <div class="fs-name">Scoping</div>
+          <div class="fs-desc">The real problem, the stakeholders, the success criteria.</div>
+          <span class="fs-art">→ Scoping note</span>
+        </div>
+        <div class="flow-stage" style="--i:1">
+          <div class="fs-node">2</div>
+          <div class="fs-name">Proposal</div>
+          <div class="fs-desc">Objectives, approach, deliverables, timeline, fees.</div>
+          <span class="fs-art">→ Proposal document</span>
+        </div>
+        <div class="flow-stage" style="--i:2">
+          <div class="fs-node">3</div>
+          <div class="fs-name">Refinement</div>
+          <div class="fs-desc">The back-and-forth, in bounded rounds so it converges.</div>
+          <span class="fs-art">→ Revised proposal</span>
+        </div>
+        <div class="flow-stage" style="--i:3">
+          <div class="fs-node">4</div>
+          <div class="fs-name">Final offer &amp; signature</div>
+          <div class="fs-desc">Statement of work, engagement letter and NDA, signed.</div>
+          <span class="fs-art">→ Executed engagement file</span>
+        </div>
+        <div class="flow-stage" style="--i:4">
+          <div class="fs-node">5</div>
+          <div class="fs-name">Kickoff &amp; implementation</div>
+          <div class="fs-desc">Kickoff, meeting cadence, stakeholder management.</div>
+          <span class="fs-art">→ Kickoff pack + cadence</span>
+        </div>
+        <div class="flow-stage" style="--i:5">
+          <div class="fs-node">6</div>
+          <div class="fs-name">Deliverables &amp; handover</div>
+          <div class="fs-desc">Board-ready standards, review gates, final handover.</div>
+          <span class="fs-art">→ Deliverable shells + checklist</span>
+        </div>
+        <div class="flow-stage" style="--i:6">
+          <div class="fs-node">7</div>
+          <div class="fs-name">Close &amp; continuation</div>
+          <div class="fs-desc">Formal close, feedback, references, follow-on work.</div>
+          <span class="fs-art">→ Close-and-feedback form</span>
+        </div>
+      </div>
+
+      <div class="wsf-foot"><b>Key outputs —</b> the ClearEdge Engagement SOP · a stage-by-stage checklist · the full template set (scoping note, proposal, SOW, status update, milestone review, deliverable shell, close-and-feedback form) · and a client-facing "how we will work together" one-pager. <b>WS5 supplies the legal instruments; WS7 is the operating method that puts them to work.</b></div>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ================= L3 SEQUENCE ================= -->
+<section id="sequence">
+  <div class="inner">
+    <div class="kicker reveal">07 — Layer 3 · The sequence</div>
+    <h2 class="reveal" style="--i:1">Clarity → legal → visibility → <em>pipeline</em> → operate.</h2>
+    <p class="lead reveal" style="--i:2">Doing all ten deliverables at once causes paralysis. The foundation is front-loaded; content and business development then become permanent rhythms.</p>
+
+    <div class="timeline" id="timeline">
+      <div class="timeline-line"></div>
+      <div class="phase" style="--i:0">
+        <div class="phase-node">0</div>
+        <div class="phase-head"><span class="phase-name">Foundation</span><span class="phase-time">Weeks 1–2</span></div>
+        <p>Set up the Brain folder. Make the legal-structure decision with an expert-comptable and start incorporation. Stand up the seven Projects. Run your first positioning sprint. Nothing public yet.</p>
+      </div>
+      <div class="phase" style="--i:1">
+        <div class="phase-node">1</div>
+        <div class="phase-head"><span class="phase-name">Shopfront</span><span class="phase-time">Weeks 3–6</span></div>
+        <p>Finalize positioning and your 2–3 headline offers. Lock brand identity, secure the domain, relaunch the website, produce the legal template set — and write the engagement SOP (WS7) so you know how a signed mandate runs, not just how it is signed. Build the first 24-month financial model. By the close of this phase you can credibly take on a paid engagement — and run it by design.</p>
+      </div>
+      <div class="phase" style="--i:2">
+        <div class="phase-node">2</div>
+        <div class="phase-head"><span class="phase-name">Voice</span><span class="phase-time">Week 5 onward</span></div>
+        <p>Launch the LinkedIn thought-leadership cadence — before the pipeline work, so credibility content warms your network ahead of outreach. Becomes a permanent weekly ritual.</p>
+      </div>
+      <div class="phase" style="--i:3">
+        <div class="phase-node">3</div>
+        <div class="phase-head"><span class="phase-name">Pipeline</span><span class="phase-time">Week 7 onward</span></div>
+        <p>Activate business development: map and segment your network, run warm reactivations, open the alternative avenues, and start working the 12-month marketing plan. Also permanent.</p>
+      </div>
+      <div class="phase" style="--i:4">
+        <div class="phase-node">4</div>
+        <div class="phase-head"><span class="phase-name">Operate &amp; refine</span><span class="phase-time">Continuous</span></div>
+        <p>Execute the marketing plan, hold the content and BD cadences, review the financial model monthly against actuals, and revisit positioning at month six.</p>
+      </div>
+    </div>
+
+    <div class="rhythm reveal">
+      <div class="r-lab">Your steady-state weekly rhythm</div>
+      <div class="rhythm-grid">
+        <div class="rhythm-cell"><div class="rc-t">Content block</div><div class="rc-d">Draft &amp; schedule posts</div></div>
+        <div class="rhythm-cell"><div class="rc-t">BD block</div><div class="rc-d">Outreach, follow-ups, pipeline</div></div>
+        <div class="rhythm-cell"><div class="rc-t">Delivery block</div><div class="rc-d">Client work — run to the SOP</div></div>
+        <div class="rhythm-cell"><div class="rc-t">Admin block</div><div class="rc-d">Finances &amp; invoicing</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ================= FIRST 14 DAYS ================= -->
+<section id="kickoff">
+  <div class="inner">
+    <div class="kicker reveal">08 — First 14 days</div>
+    <h2 class="reveal" style="--i:1">Where the build <em>actually starts.</em></h2>
+    <p class="lead reveal" style="--i:2">Ten concrete moves that stand up the foundation and your first positioning sprint.</p>
+
+    <div class="checklist" id="checklist">
+      <div class="check-item" style="--i:0">
+        <div class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4"/></svg></div>
+        <div class="ci-body"><div class="ci-n">Day 1–2</div><div class="ci-t">Create the <code>ClearEdge/</code> master folder; add both CVs, the mandate list, current site copy and research.</div></div>
+      </div>
+      <div class="check-item" style="--i:1">
+        <div class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4"/></svg></div>
+        <div class="ci-body"><div class="ci-n">Day 1–2</div><div class="ci-t">Subscribe to Claude Pro; install the Claude Desktop app; confirm Cowork is available.</div></div>
+      </div>
+      <div class="check-item" style="--i:2">
+        <div class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4"/></svg></div>
+        <div class="ci-body"><div class="ci-n">Day 2–3</div><div class="ci-t">Create the seven Claude Projects; add knowledge bases and custom instructions to each.</div></div>
+      </div>
+      <div class="check-item" style="--i:3">
+        <div class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4"/></svg></div>
+        <div class="ci-body"><div class="ci-n">Day 3–4</div><div class="ci-t">Research with claude.ai legal structure options, make decision; map the chosen incorporation route with Cowork.</div></div>
+      </div>
+      <div class="check-item" style="--i:4">
+        <div class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4"/></svg></div>
+        <div class="ci-body"><div class="ci-n">Day 4–7</div><div class="ci-t">Run the WS1 positioning sprint; draft the statement and shortlist your 2–3 headline offers.</div></div>
+      </div>
+      <div class="check-item" style="--i:5">
+        <div class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4"/></svg></div>
+        <div class="ci-body"><div class="ci-n">Day 5–7</div><div class="ci-t">Secure the custom domain and set up the professional email address.</div></div>
+      </div>
+      <div class="check-item" style="--i:6">
+        <div class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4"/></svg></div>
+        <div class="ci-body"><div class="ci-n">Day 8–10</div><div class="ci-t">Mine your research library into 10–15 post ideas; draft the first three posts.</div></div>
+      </div>
+      <div class="check-item" style="--i:7">
+        <div class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4"/></svg></div>
+        <div class="ci-body"><div class="ci-n">Day 8–11</div><div class="ci-t">Export your LinkedIn network; start the segmented contact map.</div></div>
+      </div>
+      <div class="check-item" style="--i:8">
+        <div class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4"/></svg></div>
+        <div class="ci-body"><div class="ci-n">Day 11–13</div><div class="ci-t">Draft first versions of the NDA and engagement letter — flagged for later lawyer review.</div></div>
+      </div>
+      <div class="check-item" style="--i:9">
+        <div class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4"/></svg></div>
+        <div class="ci-body"><div class="ci-n">Day 14</div><div class="ci-t">Write the one-page confidentiality policy governing what client material may enter any tool.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FOOTER ================= -->
+<footer class="foot">
+  <svg class="foot-spiral" viewBox="0 0 480 480" aria-hidden="true">
+    <g class="spin" style="animation-duration:120s;"><path id="footSpiral"></path></g>
+  </svg>
+  <div class="inner">
+    <div class="foot-mark">Clear<em>Edge</em></div>
+    <p class="foot-tag">Mondher — this is your working blueprint. Each workstream opens up in its own Project: the positioning sprint, the engagement SOP, the 12-month plan, the financial model. Start with the foundation, and build up.</p>
+    <div class="cartouche">
+      <div>Document<b>Operating Architecture</b></div>
+      <div>Revision<b>02 — May 2026</b></div>
+      <div>Prepared for<b>Mohamed-Mondher Ghazali</b></div>
+    </div>
+  </div>
+</footer>
+
+</div><!-- /wrap -->
+
+<script>
+(function(){
+  "use strict";
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---- spiral path generator ---- */
+  function spiral(cx,cy,turns,spacing,steps){
+    var d='', i, t, r, x, y;
+    for(i=0;i<=steps;i++){
+      t = i/steps*turns*Math.PI*2;
+      r = spacing*t/(Math.PI*2);
+      x = cx + r*Math.cos(t);
+      y = cy + r*Math.sin(t);
+      d += (i===0?'M':'L') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+    }
+    return d;
+  }
+  var hs = document.getElementById('heroSpiral');
+  if(hs) hs.setAttribute('d', spiral(380,380,9,84,520));
+  var fs = document.getElementById('footSpiral');
+  if(fs) fs.setAttribute('d', spiral(240,240,7,68,420));
+
+  /* ---- scroll progress ---- */
+  var prog = document.getElementById('prog');
+  function onScroll(){
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    var p = max>0 ? (h.scrollTop || document.body.scrollTop)/max : 0;
+    prog.style.width = (p*100).toFixed(2) + '%';
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  /* ---- reveal on scroll ---- */
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(e.isIntersecting){
+        e.target.classList.add('in-view');
+        io.unobserve(e.target);
+      }
+    });
+  }, {threshold:0.15, rootMargin:'0px 0px -8% 0px'});
+
+  ['.reveal','#stack','#timeline','#checklist','.brain','#flow'].forEach(function(sel){
+    document.querySelectorAll(sel).forEach(function(el){ io.observe(el); });
+  });
+
+  /* ---- four-layer accordion (single-open) ---- */
+  var layers = document.querySelectorAll('[data-layer]');
+  layers.forEach(function(layer){
+    var head = layer.querySelector('.layer-head');
+    function toggle(){
+      var isOpen = layer.classList.contains('open');
+      layers.forEach(function(l){
+        l.classList.remove('open');
+        var h = l.querySelector('.layer-head');
+        if(h) h.setAttribute('aria-expanded','false');
+      });
+      if(!isOpen){
+        layer.classList.add('open');
+        head.setAttribute('aria-expanded','true');
+      }
+    }
+    head.addEventListener('click', toggle);
+    head.addEventListener('keydown', function(ev){
+      if(ev.key==='Enter' || ev.key===' '){ ev.preventDefault(); toggle(); }
+    });
+  });
+
+  /* ---- tool routing ---- */
+  var toolCards = document.querySelectorAll('.tool-card');
+  var toolDetails = document.querySelectorAll('.tool-detail');
+  function selectTool(idx){
+    toolCards.forEach(function(c){ c.classList.toggle('active', c.dataset.tool===String(idx)); });
+    toolDetails.forEach(function(d){ d.classList.toggle('show', d.dataset.detail===String(idx)); });
+  }
+  toolCards.forEach(function(c){
+    c.addEventListener('click', function(){ selectTool(c.dataset.tool); });
+    c.addEventListener('mouseenter', function(){ selectTool(c.dataset.tool); });
+  });
+
+  /* ---- side dot nav active state ---- */
+  var dots = document.querySelectorAll('.dotnav a');
+  var sections = [];
+  dots.forEach(function(d){
+    var t = document.querySelector(d.getAttribute('href'));
+    if(t) sections.push({dot:d, el:t});
+  });
+  var navIo = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(e.isIntersecting){
+        sections.forEach(function(s){
+          s.dot.classList.toggle('active', s.el===e.target);
+        });
+      }
+    });
+  }, {threshold:0.5});
+  sections.forEach(function(s){ navIo.observe(s.el); });
+
+  /* ---- subtle hero parallax ---- */
+  if(!reduce){
+    var heroSpiralEl = document.querySelector('.hero-spiral');
+    var ticking = false;
+    window.addEventListener('scroll', function(){
+      if(!ticking){
+        window.requestAnimationFrame(function(){
+          var y = window.scrollY || 0;
+          if(heroSpiralEl && y < window.innerHeight*1.2){
+            heroSpiralEl.style.transform = 'translateY(calc(-50% + ' + (y*0.12).toFixed(1) + 'px))';
+          }
+          ticking = false;
+        });
+        ticking = true;
+      }
+    }, {passive:true});
+  }
+})();
+</script>
+</body>
+</html>
